@@ -1,0 +1,698 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>The Dinger 2026 Rankings</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.2/babel.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/lucide/0.263.1/lucide.min.js"></script>
+<link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet">
+<style>
+  body { background: linear-gradient(135deg, #0f172a 0%, #1e3a5f 50%, #0f172a 100%); min-height: 100vh; }
+  .hover\:bg-slate-750:hover { background-color: #2a3a4a; }
+  input[type=range] { -webkit-appearance: none; height: 8px; border-radius: 4px; outline: none; }
+  input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 18px; height: 18px; border-radius: 50%; cursor: pointer; }
+  input[type=range].accent-green-500::-webkit-slider-thumb { background: #22c55e; }
+  input[type=range].accent-blue-500::-webkit-slider-thumb { background: #3b82f6; }
+  input[type=range].accent-orange-500::-webkit-slider-thumb { background: #f97316; }
+  .overflow-y-auto::-webkit-scrollbar { width: 6px; }
+  .overflow-y-auto::-webkit-scrollbar-track { background: #1e293b; }
+  .overflow-y-auto::-webkit-scrollbar-thumb { background: #475569; border-radius: 3px; }
+</style>
+</head>
+<body>
+<div id="root"></div>
+
+<script type="text/babel">
+const { useState, useMemo } = React;
+
+// Inline icon components (subset of lucide needed)
+const Search = ({className}) => (
+  <svg className={className} xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+  </svg>
+);
+const TrendingUp = ({className}) => (
+  <svg className={className} xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/>
+  </svg>
+);
+const TrendingDown = ({className}) => (
+  <svg className={className} xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <polyline points="23 18 13.5 8.5 8.5 13.5 1 6"/><polyline points="17 18 23 18 23 12"/>
+  </svg>
+);
+const Award = ({className}) => (
+  <svg className={className} xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <circle cx="12" cy="8" r="7"/><polyline points="8.21 13.89 7 23 12 20 17 23 15.79 13.88"/>
+  </svg>
+);
+const Upload = ({className}) => (
+  <svg className={className} xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <polyline points="16 16 12 12 8 16"/><line x1="12" y1="12" x2="12" y2="21"/>
+    <path d="M20.39 18.39A5 5 0 0 0 18 9h-1.26A8 8 0 1 0 3 16.3"/>
+  </svg>
+);
+const Download = ({className}) => (
+  <svg className={className} xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <polyline points="8 17 12 21 16 17"/><line x1="12" y1="12" x2="12" y2="21"/>
+    <path d="M20.88 18.09A5 5 0 0 0 18 9h-1.26A8 8 0 1 0 3 16.29"/>
+  </svg>
+);
+const Snowflake = ({className}) => (
+  <svg className={className} xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <line x1="2" y1="12" x2="22" y2="12"/><line x1="12" y1="2" x2="12" y2="22"/>
+    <path d="M20 16l-4-4 4-4M4 8l4 4-4 4M16 4l-4 4-4-4M8 20l4-4 4 4"/>
+  </svg>
+);
+const ChevronDown = ({className}) => (
+  <svg className={className} xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <polyline points="6 9 12 15 18 9"/>
+  </svg>
+);
+const ChevronUp = ({className}) => (
+  <svg className={className} xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <polyline points="18 15 12 9 6 15"/>
+  </svg>
+);
+
+const DingerRankings = () => {
+  const [posFilter, setPosFilter] = useState('ALL');
+  const [searchTerm, setSearchTerm] = useState('');
+  const [rankings, setRankings] = useState([]);
+  const [loading, setLoading] = useState(false);
+  const [projLoaded, setProjLoaded] = useState(false);
+  const [adpLoaded, setAdpLoaded] = useState(false);
+  const [pitcherLoaded, setPitcherLoaded] = useState(false);
+  const [projData, setProjData] = useState([]);
+  const [pitcherData, setPitcherData] = useState([]);
+  const [projData2, setProjData2] = useState([]);
+  const [projData3, setProjData3] = useState([]);
+  const [pitcherData2, setPitcherData2] = useState([]);
+  const [pitcherData3, setPitcherData3] = useState([]);
+  const [adpLookup, setAdpLookup] = useState({});
+  const [originalAdpData, setOriginalAdpData] = useState([]);
+  const [showScoring, setShowScoring] = useState(true);
+  const [showTopValues, setShowTopValues] = useState(true);
+  const [showWorstValues, setShowWorstValues] = useState(true);
+  const [ofAdjustment, setOfAdjustment] = useState(25);
+  const [ifAdjustment, setIfAdjustment] = useState(-10);
+  const [pAdjustment, setPAdjustment] = useState(20);
+  const [showAdjustments, setShowAdjustments] = useState(true);
+  const [showTeamResearch, setShowTeamResearch] = useState(false);
+  const [showPlayingTime, setShowPlayingTime] = useState(false);
+  const [playingTimeMultiplier, setPlayingTimeMultiplier] = useState(1.0);
+  const [individualAdjustments, setIndividualAdjustments] = useState({});
+  const [showFanGraphsGuide, setShowFanGraphsGuide] = useState(false);
+
+  const teamData = {
+    'LAD': { name: 'Los Angeles Dodgers', wins: 98, losses: 64, parkFactor: 95, hitterFriendly: 'Neutral', playoffs: ['Week 23: vs SF, vs SD, vs COL', 'Week 24: vs ARI, @ SF, @ SD', 'Week 25: @ COL, @ ARI, vs SF'] },
+    'NYY': { name: 'New York Yankees', wins: 94, losses: 68, parkFactor: 100, hitterFriendly: 'Neutral', playoffs: ['Week 23: vs BAL, vs TOR, @ BAL', 'Week 24: @ BOS, vs TB, @ TOR', 'Week 25: vs BOS, @ TB, vs BAL'] },
+    'HOU': { name: 'Houston Astros', wins: 91, losses: 71, parkFactor: 98, hitterFriendly: 'Neutral', playoffs: ['Week 23: vs TEX, @ SEA, vs OAK', 'Week 24: @ LAA, vs SEA, @ TEX', 'Week 25: vs LAA, @ OAK, vs SEA'] },
+    'ATL': { name: 'Atlanta Braves', wins: 90, losses: 72, parkFactor: 102, hitterFriendly: 'Slight Hitter', playoffs: ['Week 23: @ MIA, vs NYM, vs PHI', 'Week 24: @ WSH, @ NYM, vs MIA', 'Week 25: vs WSH, vs PHI, @ MIA'] },
+    'BAL': { name: 'Baltimore Orioles', wins: 89, losses: 73, parkFactor: 104, hitterFriendly: 'Hitter Friendly', playoffs: ['Week 23: @ NYY, vs BOS, vs NYY', 'Week 24: @ TB, vs TOR, @ BOS', 'Week 25: @ NYY, vs TB, @ TOR'] },
+    'PHI': { name: 'Philadelphia Phillies', wins: 88, losses: 74, parkFactor: 103, hitterFriendly: 'Slight Hitter', playoffs: ['Week 23: vs WSH, @ ATL, @ MIA', 'Week 24: @ NYM, vs MIA, vs WSH', 'Week 25: vs NYM, @ ATL, @ WSH'] },
+    'SD': { name: 'San Diego Padres', wins: 87, losses: 75, parkFactor: 92, hitterFriendly: 'Pitcher Friendly', playoffs: ['Week 23: @ LAD, vs ARI, vs COL', 'Week 24: @ SF, @ ARI, vs LAD', 'Week 25: vs SF, vs LAD, @ COL'] },
+    'CLE': { name: 'Cleveland Guardians', wins: 86, losses: 76, parkFactor: 96, hitterFriendly: 'Slight Pitcher', playoffs: ['Week 23: vs DET, @ KC, vs CWS', 'Week 24: @ MIN, vs KC, @ DET', 'Week 25: vs MIN, @ CWS, vs DET'] },
+    'MIL': { name: 'Milwaukee Brewers', wins: 86, losses: 76, parkFactor: 97, hitterFriendly: 'Neutral', playoffs: ['Week 23: @ CHC, vs STL, vs PIT', 'Week 24: @ CIN, @ STL, vs CHC', 'Week 25: vs CIN, vs PIT, @ CHC'] },
+    'NYM': { name: 'New York Mets', wins: 85, losses: 77, parkFactor: 98, hitterFriendly: 'Neutral', playoffs: ['Week 23: vs MIA, @ ATL, @ WSH', 'Week 24: vs PHI, vs ATL, @ MIA', 'Week 25: @ PHI, vs WSH, vs MIA'] },
+    'ARI': { name: 'Arizona Diamondbacks', wins: 84, losses: 78, parkFactor: 105, hitterFriendly: 'Hitter Friendly', playoffs: ['Week 23: vs COL, @ SD, vs SF', 'Week 24: @ LAD, vs SD, @ COL', 'Week 25: vs LAD, vs COL, @ SF'] },
+    'SEA': { name: 'Seattle Mariners', wins: 83, losses: 79, parkFactor: 94, hitterFriendly: 'Pitcher Friendly', playoffs: ['Week 23: @ OAK, vs HOU, @ TEX', 'Week 24: @ LAA, @ HOU, vs OAK', 'Week 25: vs LAA, vs TEX, @ HOU'] },
+    'KC': { name: 'Kansas City Royals', wins: 82, losses: 80, parkFactor: 101, hitterFriendly: 'Neutral', playoffs: ['Week 23: @ MIN, vs CLE, @ DET', 'Week 24: @ CWS, @ CLE, vs MIN', 'Week 25: vs CWS, vs DET, @ MIN'] },
+    'BOS': { name: 'Boston Red Sox', wins: 81, losses: 81, parkFactor: 106, hitterFriendly: 'Hitter Friendly', playoffs: ['Week 23: @ TB, @ BAL, vs TOR', 'Week 24: vs NYY, @ TOR, vs BAL', 'Week 25: @ NYY, vs TB, @ TOR'] },
+    'MIN': { name: 'Minnesota Twins', wins: 80, losses: 82, parkFactor: 99, hitterFriendly: 'Neutral', playoffs: ['Week 23: vs KC, @ DET, @ CWS', 'Week 24: vs CLE, vs DET, @ KC', 'Week 25: @ CLE, @ CWS, vs KC'] },
+    'DET': { name: 'Detroit Tigers', wins: 79, losses: 83, parkFactor: 97, hitterFriendly: 'Neutral', playoffs: ['Week 23: @ CLE, vs MIN, vs KC', 'Week 24: @ CWS, @ MIN, vs CLE', 'Week 25: vs CWS, @ KC, @ CLE'] },
+    'STL': { name: 'St. Louis Cardinals', wins: 78, losses: 84, parkFactor: 98, hitterFriendly: 'Neutral', playoffs: ['Week 23: @ PIT, @ MIL, vs CHC', 'Week 24: @ CIN, vs MIL, @ PIT', 'Week 25: vs CIN, @ CHC, vs PIT'] },
+    'SF': { name: 'San Francisco Giants', wins: 77, losses: 85, parkFactor: 91, hitterFriendly: 'Pitcher Friendly', playoffs: ['Week 23: @ LAD, vs COL, @ ARI', 'Week 24: vs SD, vs LAD, @ COL', 'Week 25: @ SD, @ LAD, vs ARI'] },
+    'TB': { name: 'Tampa Bay Rays', wins: 76, losses: 86, parkFactor: 96, hitterFriendly: 'Slight Pitcher', playoffs: ['Week 23: vs BOS, @ TOR, @ BAL', 'Week 24: vs BAL, @ NYY, vs TOR', 'Week 25: vs NYY, @ BOS, @ BAL'] },
+    'CHC': { name: 'Chicago Cubs', wins: 75, losses: 87, parkFactor: 104, hitterFriendly: 'Hitter Friendly', playoffs: ['Week 23: vs MIL, vs PIT, @ STL', 'Week 24: @ CIN, vs PIT, @ MIL', 'Week 25: vs CIN, vs STL, vs MIL'] },
+    'CIN': { name: 'Cincinnati Reds', wins: 75, losses: 87, parkFactor: 108, hitterFriendly: 'Very Hitter Friendly', playoffs: ['Week 23: vs PIT, @ CHC, @ MIL', 'Week 24: vs STL, @ CHC, vs MIL', 'Week 25: @ STL, @ CHC, @ MIL'] },
+    'TOR': { name: 'Toronto Blue Jays', wins: 74, losses: 88, parkFactor: 101, hitterFriendly: 'Neutral', playoffs: ['Week 23: @ NYY, vs TB, @ BOS', 'Week 24: @ BAL, vs NYY, vs BOS', 'Week 25: vs BAL, @ NYY, vs BOS'] },
+    'TEX': { name: 'Texas Rangers', wins: 73, losses: 89, parkFactor: 105, hitterFriendly: 'Hitter Friendly', playoffs: ['Week 23: @ HOU, @ OAK, vs SEA', 'Week 24: @ LAA, vs HOU, @ OAK', 'Week 25: vs LAA, @ SEA, vs OAK'] },
+    'WSH': { name: 'Washington Nationals', wins: 72, losses: 90, parkFactor: 99, hitterFriendly: 'Neutral', playoffs: ['Week 23: @ PHI, vs MIA, vs NYM', 'Week 24: vs ATL, @ MIA, @ PHI', 'Week 25: @ ATL, @ NYM, vs PHI'] },
+    'LAA': { name: 'Los Angeles Angels', wins: 71, losses: 91, parkFactor: 97, hitterFriendly: 'Neutral', playoffs: ['Week 23: vs OAK, @ TEX, @ LAA', 'Week 24: vs HOU, vs SEA, vs TEX', 'Week 25: @ HOU, @ SEA, @ TEX'] },
+    'PIT': { name: 'Pittsburgh Pirates', wins: 70, losses: 92, parkFactor: 96, hitterFriendly: 'Slight Pitcher', playoffs: ['Week 23: vs STL, @ CHC, @ MIL', 'Week 24: vs CIN, @ CHC, vs STL', 'Week 25: @ CIN, @ MIL, @ STL'] },
+    'COL': { name: 'Colorado Rockies', wins: 68, losses: 94, parkFactor: 115, hitterFriendly: 'Extremely Hitter Friendly', playoffs: ['Week 23: @ ARI, @ SF, @ LAD', 'Week 24: vs ARI, vs SF, @ SD', 'Week 25: vs LAD, @ ARI, vs SD'] },
+    'MIA': { name: 'Miami Marlins', wins: 67, losses: 95, parkFactor: 93, hitterFriendly: 'Pitcher Friendly', playoffs: ['Week 23: @ NYM, @ WSH, vs PHI', 'Week 24: vs NYM, vs WSH, @ PHI', 'Week 25: @ NYM, vs ATL, @ ATL'] },
+    'OAK': { name: 'Oakland Athletics', wins: 65, losses: 97, parkFactor: 97, hitterFriendly: 'Neutral', playoffs: ['Week 23: @ LAA, vs SEA, @ HOU', 'Week 24: vs TEX, @ SEA, vs LAA', 'Week 25: vs HOU, vs TEX, @ LAA'] },
+    'CWS': { name: 'Chicago White Sox', wins: 63, losses: 99, parkFactor: 100, hitterFriendly: 'Neutral', playoffs: ['Week 23: @ DET, @ CLE, vs MIN', 'Week 24: vs KC, vs DET, @ MIN', 'Week 25: @ KC, vs CLE, @ DET'] }
+  };
+
+  const parseFile = (event, setter, onLoad) => {
+    const file = event.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      const result = Papa.parse(e.target.result, { header: true, dynamicTyping: true, skipEmptyLines: true });
+      setter(result.data);
+      if (onLoad) onLoad(result.data);
+    };
+    reader.readAsText(file);
+  };
+
+  const handleProjFile = (event) => {
+    setLoading(true);
+    parseFile(event, setProjData, () => { setProjLoaded(true); setLoading(false); });
+  };
+  const handleProjFile2 = (event) => parseFile(event, setProjData2);
+  const handleProjFile3 = (event) => parseFile(event, setProjData3);
+  const handlePitcherFile = (event) => parseFile(event, (data) => { setPitcherData(data); setPitcherLoaded(true); });
+  const handlePitcherFile2 = (event) => parseFile(event, setPitcherData2);
+  const handlePitcherFile3 = (event) => parseFile(event, setPitcherData3);
+
+  const handleAdpFile = (event) => {
+    const file = event.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      const result = Papa.parse(e.target.result, { header: true, dynamicTyping: false, skipEmptyLines: true });
+      setOriginalAdpData(result.data);
+      const lookup = {};
+      result.data.forEach(player => {
+        if (player.firstName && player.lastName) {
+          const fullName = `${player.firstName} ${player.lastName}`.trim();
+          lookup[fullName] = { adp: parseFloat(player.adp) || 999, position: player.slotName || 'IF', id: player.id, teamName: player.teamName, lineupStatus: player.lineupStatus, byeWeek: player.byeWeek };
+        }
+      });
+      setAdpLookup(lookup);
+      setAdpLoaded(true);
+    };
+    reader.readAsText(file);
+  };
+
+  const exportRankings = () => {
+    const headers = ['id', 'firstName', 'lastName', 'adp', 'projectedPoints', 'positionRank', 'slotName', 'teamName', 'lineupStatus', 'byeWeek'];
+    const positionCounters = { IF: 0, OF: 0, P: 0 };
+    const rows = rankings.map(p => {
+      const nameParts = p.name.split(' ');
+      const firstName = nameParts[0] || '';
+      const lastName = nameParts.slice(1).join(' ') || '';
+      const originalPlayer = adpLookup[p.name];
+      positionCounters[p.position]++;
+      const positionRank = `${p.position}${positionCounters[p.position]}`;
+      return [originalPlayer?.id || '', firstName, lastName, p.rank, p.projPoints, positionRank, p.position, originalPlayer?.teamName || p.team, originalPlayer?.lineupStatus || '', originalPlayer?.byeWeek || ''];
+    });
+    const csvContent = [headers.join(','), ...rows.map(row => row.join(','))].join('\n');
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(blob);
+    link.setAttribute('download', 'dinger_2026_custom_rankings.csv');
+    link.style.visibility = 'hidden';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  };
+
+  useMemo(() => {
+    if (!projLoaded) return;
+
+    const calcHitterPts = (p) => {
+      return (parseFloat(p['1B'])||0)*3 + (parseFloat(p['2B'])||0)*6 + (parseFloat(p['3B'])||0)*8 +
+             (parseFloat(p.HR)||0)*10 + (parseFloat(p.BB)||0)*3 + (parseFloat(p.HBP)||0)*3 +
+             (parseFloat(p.RBI)||0)*2 + (parseFloat(p.R)||0)*2 + (parseFloat(p.SB)||0)*4;
+    };
+
+    const calcPitcherPts = (p) => {
+      return (parseFloat(p.W)||0)*5 + (parseFloat(p.QS)||0)*5 + (parseFloat(p.SO)||0)*3 +
+             (parseFloat(p.IP)||0)*3 + (parseFloat(p.ER)||0)*-3;
+    };
+
+    const avgHitterStats = (name, team) => {
+      const sources = [projData, projData2, projData3].filter(d => d.length > 0);
+      const found = sources.map(s => s.find(p => p.Name?.trim() === name && p.Team === team)).filter(Boolean);
+      if (!found.length) return null;
+      const avg = {};
+      ['G','PA','1B','2B','3B','HR','R','RBI','BB','HBP','SB','AVG','OBP','SLG','WAR'].forEach(stat => {
+        avg[stat] = found.reduce((a, p) => a + (parseFloat(p[stat])||0), 0) / found.length;
+      });
+      return avg;
+    };
+
+    const avgPitcherStats = (name, team) => {
+      const sources = [pitcherData, pitcherData2, pitcherData3].filter(d => d.length > 0);
+      const found = sources.map(s => s.find(p => p.Name?.trim() === name && p.Team === team)).filter(Boolean);
+      if (!found.length) return null;
+      const avg = {};
+      ['GS','W','QS','SO','IP','ER','ERA','WHIP','WAR'].forEach(stat => {
+        avg[stat] = found.reduce((a, p) => a + (parseFloat(p[stat])||0), 0) / found.length;
+      });
+      return avg;
+    };
+
+    const ofPlayers = ['Aaron Judge','Juan Soto','Shohei Ohtani','Kyle Tucker','Ronald Acuña Jr.','Fernando Tatis Jr.','Julio Rodríguez','Corbin Carroll','Yordan Alvarez','Kyle Schwarber','Steven Kwan','Riley Greene','Mike Trout','Mookie Betts','Christian Yelich','Anthony Santander','Jarren Duran','Jackson Merrill','Teoscar Hernández','Randy Arozarena','Bryan Reynolds','Michael Harris II','George Springer','Luis Robert Jr.','Jazz Chisholm Jr.','Wyatt Langford','Jackson Chourio','Kerry Carpenter','Ceddanne Rafaela','Lawrence Butler',"Tyler O'Neill",'Brandon Marsh','Cedric Mullins','Lane Thomas','Seiya Suzuki','Jesse Winker','Lourdes Gurriel Jr.','Austin Hays','Dylan Crews','Jasson Domínguez','James Outman','Pete Crow-Armstrong','Colton Cowser','Heliot Ramos','Jo Adell','Jordan Walker','Josh Lowe','Michael Conforto','Mark Canha','Whit Merrifield','Harrison Bader','Starling Marte','Victor Robles','TJ Friedl','Esteury Ruiz','Adolis García','Will Benson','Jake Meyers','Max Kepler','Adam Duvall','Daulton Varsho','Hunter Renfroe','Jake McCarthy','Kevin Pillar','Ramon Laureano','Andrew Benintendi','Lars Nootbaar','Taylor Ward','Jorge Soler','Ian Happ','Cody Bellinger','Mike Yastrzemski','Tommy Pham','Alex Verdugo','Trent Grisham','AJ Pollock','Randal Grichuk','Manuel Margot','Nick Senzel','Jackie Bradley Jr.','Kevin Kiermaier'];
+
+    const determinePosition = (name, adpInfo) => {
+      if (adpInfo?.position && adpInfo.position !== 'UTIL') return adpInfo.position;
+      return ofPlayers.includes(name) ? 'OF' : 'IF';
+    };
+
+    const processedHitters = projData
+      .filter(p => p.Name && p.G > 20)
+      .map(p => {
+        const name = p.Name.trim();
+        const team = p.Team || '';
+        const playerId = p.PlayerId || '';
+        const stats = avgHitterStats(name, team) || p;
+        const adpInfo = adpLookup[name];
+        const position = determinePosition(name, adpInfo);
+        return {
+          name, team, position, playerId,
+          projPoints: Math.round(calcHitterPts(stats)),
+          games: stats.G||0, pa: stats.PA||0, hr: stats.HR||0, sb: stats.SB||0,
+          avg: stats.AVG||0, obp: stats.OBP||0, slg: stats.SLG||0, war: stats.WAR||0,
+          adp: adpInfo ? adpInfo.adp : 999,
+          singles: stats['1B']||0, doubles: stats['2B']||0, triples: stats['3B']||0,
+          walks: stats.BB||0, hbp: stats.HBP||0, runs: stats.R||0, rbi: stats.RBI||0,
+          playerType: 'hitter'
+        };
+      })
+      .filter(p => {
+        if (p.name === 'Will Smith') {
+          if (p.playerId && p.playerId !== '1dd0fa18-ec38-4e9e-8c7d-8ffa1b755d4d') return false;
+          if (!p.playerId && p.team !== 'LAD') return false;
+        }
+        return p.projPoints > 50;
+      });
+
+    let processedPitchers = [];
+    if (pitcherLoaded && pitcherData.length > 0) {
+      processedPitchers = pitcherData
+        .filter(p => p.Name && parseFloat(p.GS) > 10)
+        .map(p => {
+          const name = p.Name.trim();
+          const team = p.Team || '';
+          const stats = avgPitcherStats(name, team) || p;
+          const adpInfo = adpLookup[name];
+          return {
+            name, team, position: 'P',
+            projPoints: Math.round(calcPitcherPts(stats)),
+            games: stats.GS||0, wins: stats.W||0, qs: stats.QS||0, strikeouts: stats.SO||0,
+            ip: stats.IP||0, er: stats.ER||0, era: stats.ERA||0, whip: stats.WHIP||0, war: stats.WAR||0,
+            adp: adpInfo ? adpInfo.adp : 999, playerType: 'pitcher'
+          };
+        })
+        .filter(p => p.projPoints > 50);
+    }
+
+    const allPlayers = [...processedHitters, ...processedPitchers];
+    const withAdj = allPlayers.map(p => ({
+      ...p,
+      adjustedPoints: p.projPoints + (p.position === 'OF' ? ofAdjustment : p.position === 'P' ? pAdjustment : ifAdjustment)
+    }));
+    const sorted = withAdj.sort((a, b) => b.adjustedPoints - a.adjustedPoints);
+    setRankings(sorted.map((p, idx) => ({ ...p, rank: idx+1, adpDiff: p.adp !== 999 ? p.adp - (idx+1) : 0, tier: Math.ceil((idx+1)/15) })));
+  }, [projData, projData2, projData3, pitcherData, pitcherData2, pitcherData3, adpLookup, projLoaded, pitcherLoaded, ofAdjustment, ifAdjustment, pAdjustment]);
+
+  const filteredRankings = useMemo(() => {
+    let f = rankings;
+    if (posFilter !== 'ALL') f = f.filter(p => p.position === posFilter);
+    if (searchTerm) f = f.filter(p => p.name.toLowerCase().includes(searchTerm.toLowerCase()) || p.team.toLowerCase().includes(searchTerm.toLowerCase()));
+    return f;
+  }, [rankings, posFilter, searchTerm]);
+
+  const topValues = useMemo(() => rankings.filter(p => p.adp !== 999 && p.adpDiff > 0).sort((a,b) => b.adpDiff - a.adpDiff).slice(0,10), [rankings]);
+  const worstValues = useMemo(() => rankings.filter(p => p.adp !== 999 && p.adpDiff < 0).sort((a,b) => a.adpDiff - b.adpDiff).slice(0,10), [rankings]);
+
+  const FileUploadRow = ({ label, color, handler, loaded, note }) => (
+    <div>
+      <label className="block text-white font-medium mb-2">{label}</label>
+      <div className="flex items-center gap-4">
+        <label className="flex-1 cursor-pointer">
+          <div className={`flex items-center justify-center gap-2 px-6 py-4 ${color} text-white rounded-lg transition-colors`}>
+            <Upload className="w-5 h-5" />
+            <span>Choose File</span>
+          </div>
+          <input type="file" accept=".csv" onChange={handler} className="hidden" />
+        </label>
+        {loaded && <div className="text-green-400 font-medium">✓ Loaded</div>}
+      </div>
+      {note && <p className="text-slate-400 text-sm mt-2">{note}</p>}
+    </div>
+  );
+
+  if (!projLoaded) {
+    return (
+      <div className="min-h-screen p-6">
+        <div className="max-w-4xl mx-auto">
+          <div className="bg-gradient-to-r from-blue-600 to-purple-600 rounded-xl p-8 mb-6 shadow-2xl">
+            <h1 className="text-4xl font-bold text-white mb-2 flex items-center gap-3">
+              <Award className="w-10 h-10" />
+              The Dinger 2026 Rankings
+            </h1>
+            <p className="text-blue-100 text-lg">Upload your CSV files to generate custom rankings</p>
+          </div>
+
+          <div className="bg-slate-800 rounded-xl p-8 shadow-xl border border-slate-700">
+            <h2 className="text-2xl font-bold text-white mb-6">📁 Upload Data Files</h2>
+            <div className="space-y-6">
+              <div className="bg-blue-950 bg-opacity-30 border border-blue-700 rounded-lg p-4 mb-4">
+                <button onClick={() => setShowFanGraphsGuide(!showFanGraphsGuide)} className="w-full flex items-center justify-between text-left">
+                  <span className="text-blue-300 font-medium">📖 Need help getting FanGraphs data? Click here</span>
+                  {showFanGraphsGuide ? <ChevronUp className="w-5 h-5 text-blue-300" /> : <ChevronDown className="w-5 h-5 text-blue-300" />}
+                </button>
+                {showFanGraphsGuide && (
+                  <div className="mt-4 space-y-4 text-sm">
+                    <div className="bg-slate-900 p-4 rounded">
+                      <h4 className="text-white font-bold mb-2">📊 Step 1: Get Hitter Projections</h4>
+                      <ol className="list-decimal list-inside space-y-2 text-slate-300">
+                        <li>Go to: <a href="https://www.fangraphs.com/projections?pos=all&stats=bat&type=thebat" target="_blank" rel="noopener noreferrer" className="text-blue-400 hover:text-blue-300 underline">FanGraphs Hitter Projections →</a></li>
+                        <li>At the top right, change "Leagues:" to <strong className="text-white">All</strong></li>
+                        <li>Click "Export Data" button (top right)</li>
+                        <li>Upload it below as "Hitter Projections"</li>
+                      </ol>
+                    </div>
+                    <div className="bg-slate-900 p-4 rounded">
+                      <h4 className="text-white font-bold mb-2">⚾ Step 2: Get Pitcher Projections</h4>
+                      <ol className="list-decimal list-inside space-y-2 text-slate-300">
+                        <li>Go to: <a href="https://www.fangraphs.com/projections?pos=all&stats=pit&type=thebat" target="_blank" rel="noopener noreferrer" className="text-blue-400 hover:text-blue-300 underline">FanGraphs Pitcher Projections →</a></li>
+                        <li>At the top right, change "Leagues:" to <strong className="text-white">All</strong></li>
+                        <li>Click "Export Data" button (top right) → Upload below</li>
+                      </ol>
+                    </div>
+                    <div className="bg-green-950 bg-opacity-30 border border-green-700 p-3 rounded">
+                      <p className="text-green-200 text-xs"><strong>💡 Pro Tip:</strong> Upload multiple projection systems (slots 1b, 1c, 2b, 2c) to get averaged projections for more accurate rankings!</p>
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              <FileUploadRow label="1. FanGraphs Hitter Projections CSV" color="bg-blue-600 hover:bg-blue-700" handler={handleProjFile} loaded={projLoaded} note="Required - Primary projection source" />
+              <FileUploadRow label="1b. Additional Hitter Projections (Optional)" color="bg-blue-500 hover:bg-blue-600" handler={handleProjFile2} loaded={projData2.length > 0} note="Will be averaged with source 1" />
+              <FileUploadRow label="1c. Additional Hitter Projections (Optional)" color="bg-blue-500 hover:bg-blue-600" handler={handleProjFile3} loaded={projData3.length > 0} note="Will be averaged with sources 1 & 2" />
+              <FileUploadRow label="2. Pitcher Projections CSV" color="bg-orange-600 hover:bg-orange-700" handler={handlePitcherFile} loaded={pitcherLoaded} note="Required - Primary projection source" />
+              <FileUploadRow label="2b. Additional Pitcher Projections (Optional)" color="bg-orange-500 hover:bg-orange-600" handler={handlePitcherFile2} loaded={pitcherData2.length > 0} note="Will be averaged with source 1" />
+              <FileUploadRow label="2c. Additional Pitcher Projections (Optional)" color="bg-orange-500 hover:bg-orange-600" handler={handlePitcherFile3} loaded={pitcherData3.length > 0} note="Will be averaged with sources 1 & 2" />
+              <FileUploadRow label="3. Underdog ADP Rankings CSV (Optional)" color="bg-purple-600 hover:bg-purple-700" handler={handleAdpFile} loaded={adpLoaded} note="rankings8271fa5b370d429fa12a63d9ed210c90bf747c7241834d0490e2485b14cb077a.csv" />
+              {loading && <div className="text-center text-blue-400">Processing data...</div>}
+            </div>
+          </div>
+
+          <div className="mt-6 bg-slate-800 rounded-xl p-6 border border-slate-700">
+            <h3 className="text-white font-bold mb-3">The Dinger Scoring System</h3>
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-sm">
+              {[['HR','10 pts','text-green-400'],['3B','8 pts','text-green-400'],['2B','6 pts','text-green-400'],['SB','4 pts','text-blue-400'],['1B','3 pts','text-blue-400'],['BB/HBP','3 pts','text-blue-400'],['R','2 pts','text-purple-400'],['RBI','2 pts','text-purple-400']].map(([stat,pts,cls]) => (
+                <div key={stat} className="text-slate-300">{stat}: <span className={`${cls} font-bold`}>{pts}</span></div>
+              ))}
+            </div>
+            <div className="mt-4 pt-4 border-t border-slate-700">
+              <h4 className="text-white font-bold mb-2">Pitchers</h4>
+              <div className="grid grid-cols-2 md:grid-cols-5 gap-3 text-sm">
+                {[['Win','5 pts','text-green-400'],['QS','5 pts','text-green-400'],['K','3 pts','text-blue-400'],['IP','3 pts','text-blue-400'],['ER','-3 pts','text-red-400']].map(([stat,pts,cls]) => (
+                  <div key={stat} className="text-slate-300">{stat}: <span className={`${cls} font-bold`}>{pts}</span></div>
+                ))}
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // ── MAIN RANKINGS VIEW ──
+  return (
+    <div className="min-h-screen p-6">
+      <div className="max-w-7xl mx-auto">
+        <div className="bg-gradient-to-r from-blue-600 to-purple-600 rounded-xl p-8 mb-6 shadow-2xl">
+          <div className="flex items-center justify-between">
+            <div>
+              <h1 className="text-4xl font-bold text-white mb-2 flex items-center gap-3">
+                <Award className="w-10 h-10" />
+                The Dinger 2026 Rankings
+              </h1>
+              <p className="text-blue-100 text-lg">{rankings.length} players ranked {adpLoaded ? '• ADP data loaded' : ''}</p>
+            </div>
+            <button onClick={exportRankings} className="flex items-center gap-2 px-6 py-3 bg-green-600 hover:bg-green-700 text-white font-bold rounded-lg transition-colors shadow-lg">
+              <Download className="w-5 h-5" />
+              Export Rankings
+            </button>
+          </div>
+        </div>
+
+        {/* Playing Time */}
+        <div className="bg-slate-800 rounded-xl shadow-xl border border-slate-700 overflow-hidden mb-6">
+          <button onClick={() => setShowPlayingTime(!showPlayingTime)} className="w-full px-6 py-4 flex items-center justify-between hover:bg-slate-750 transition-colors">
+            <h2 className="text-2xl font-bold text-white">⏱️ Playing Time Adjustments</h2>
+            {showPlayingTime ? <ChevronUp className="w-6 h-6 text-slate-400" /> : <ChevronDown className="w-6 h-6 text-slate-400" />}
+          </button>
+          {showPlayingTime && (
+            <div className="p-6 border-t border-slate-700">
+              <label className="block text-white font-medium mb-2">
+                Global Playing Time Multiplier: <span className="text-blue-400 font-bold">{playingTimeMultiplier.toFixed(2)}x</span>
+                <span className="text-slate-400 text-sm ml-2">({Math.round(162 * playingTimeMultiplier)} games per season)</span>
+              </label>
+              <input type="range" min="0.5" max="1.5" step="0.05" value={playingTimeMultiplier}
+                onChange={(e) => setPlayingTimeMultiplier(Number(e.target.value))}
+                className="w-full h-2 bg-slate-700 rounded-lg appearance-none cursor-pointer accent-blue-500" />
+              <div className="flex justify-between text-xs text-slate-400 mt-1">
+                <span>0.5x (81 games)</span><span>1.0x (162 games)</span><span>1.5x (243 games)</span>
+              </div>
+              <div className="mt-4 flex gap-2 flex-wrap">
+                {[[0.7,'Injury Risk (0.7x)','bg-orange-600 hover:bg-orange-700'],[0.9,'Load Management (0.9x)','bg-yellow-600 hover:bg-yellow-700'],[1.0,'Normal (1.0x)','bg-green-600 hover:bg-green-700'],[1.1,'Workhorse (1.1x)','bg-blue-600 hover:bg-blue-700']].map(([val,label,cls]) => (
+                  <button key={val} onClick={() => setPlayingTimeMultiplier(val)} className={`px-3 py-1 ${cls} text-white text-xs rounded transition-colors`}>{label}</button>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Positional Scarcity */}
+        <div className="bg-slate-800 rounded-xl shadow-xl border border-slate-700 overflow-hidden mb-6">
+          <button onClick={() => setShowAdjustments(!showAdjustments)} className="w-full px-6 py-4 flex items-center justify-between hover:bg-slate-750 transition-colors">
+            <h2 className="text-2xl font-bold text-white">Positional Scarcity Adjustments</h2>
+            {showAdjustments ? <ChevronUp className="w-6 h-6 text-slate-400" /> : <ChevronDown className="w-6 h-6 text-slate-400" />}
+          </button>
+          {showAdjustments && (
+            <div className="p-6 border-t border-slate-700">
+              <div className="grid md:grid-cols-3 gap-6">
+                {[
+                  ['OF Adjustment', ofAdjustment, setOfAdjustment, -20, 50, 'accent-green-500', 'text-green-400'],
+                  ['IF Adjustment', ifAdjustment, setIfAdjustment, -30, 30, 'accent-blue-500', ifAdjustment >= 0 ? 'text-green-400' : 'text-red-400'],
+                  ['P Adjustment', pAdjustment, setPAdjustment, -20, 50, 'accent-orange-500', 'text-orange-400'],
+                ].map(([label, val, setter, min, max, accent, cls]) => (
+                  <div key={label}>
+                    <label className="block text-white font-medium mb-2">
+                      {label}: <span className={`${cls} font-bold`}>{val > 0 ? '+' : ''}{val}</span>
+                    </label>
+                    <input type="range" min={min} max={max} value={val} onChange={(e) => setter(Number(e.target.value))}
+                      className={`w-full h-2 bg-slate-700 rounded-lg appearance-none cursor-pointer ${accent}`} />
+                    <div className="flex justify-between text-xs text-slate-400 mt-1"><span>{min}</span><span>{max}</span></div>
+                  </div>
+                ))}
+              </div>
+              <div className="mt-6 p-4 bg-slate-900 rounded-lg">
+                <h3 className="text-white font-bold mb-2 text-sm">Quick Presets:</h3>
+                <div className="flex gap-2 flex-wrap">
+                  <button onClick={() => { setOfAdjustment(25); setIfAdjustment(-10); setPAdjustment(20); }} className="px-3 py-1 bg-blue-600 hover:bg-blue-700 text-white text-xs rounded">Default (OF+25, IF-10, P+20)</button>
+                  <button onClick={() => { setOfAdjustment(30); setIfAdjustment(-15); setPAdjustment(25); }} className="px-3 py-1 bg-purple-600 hover:bg-purple-700 text-white text-xs rounded">Aggressive (OF+30, IF-15, P+25)</button>
+                  <button onClick={() => { setOfAdjustment(15); setIfAdjustment(-5); setPAdjustment(10); }} className="px-3 py-1 bg-green-600 hover:bg-green-700 text-white text-xs rounded">Conservative (OF+15, IF-5, P+10)</button>
+                  <button onClick={() => { setOfAdjustment(0); setIfAdjustment(0); setPAdjustment(0); }} className="px-3 py-1 bg-slate-600 hover:bg-slate-700 text-white text-xs rounded">None (Raw Points)</button>
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Team Research */}
+        <div className="bg-slate-800 rounded-xl shadow-xl border border-slate-700 overflow-hidden mb-6">
+          <button onClick={() => setShowTeamResearch(!showTeamResearch)} className="w-full px-6 py-4 flex items-center justify-between hover:bg-slate-750 transition-colors">
+            <h2 className="text-2xl font-bold text-white">📊 Team Research & Playoff Schedules</h2>
+            {showTeamResearch ? <ChevronUp className="w-6 h-6 text-slate-400" /> : <ChevronDown className="w-6 h-6 text-slate-400" />}
+          </button>
+          {showTeamResearch && (
+            <div className="p-6 border-t border-slate-700">
+              <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4 max-h-96 overflow-y-auto">
+                {Object.entries(teamData).sort((a,b) => b[1].wins - a[1].wins).map(([abbr, team]) => (
+                  <div key={abbr} className={`p-4 rounded-lg border-2 ${team.parkFactor >= 110 ? 'bg-green-950 border-green-700' : team.parkFactor >= 103 ? 'bg-blue-950 border-blue-700' : team.parkFactor <= 96 ? 'bg-orange-950 border-orange-700' : 'bg-slate-700 border-slate-600'}`}>
+                    <div className="flex justify-between items-start mb-2">
+                      <div>
+                        <h3 className="text-white font-bold">{abbr}</h3>
+                        <p className="text-slate-300 text-xs">{team.name}</p>
+                      </div>
+                      <div className="text-right">
+                        <div className="text-white font-bold text-sm">{team.wins}-{team.losses}</div>
+                        <div className={`text-xs font-medium ${team.parkFactor >= 103 ? 'text-green-400' : team.parkFactor <= 96 ? 'text-orange-400' : 'text-slate-400'}`}>Park: {team.parkFactor}</div>
+                      </div>
+                    </div>
+                    <span className={`text-xs px-2 py-1 rounded ${team.parkFactor >= 110 ? 'bg-green-900 text-green-200' : team.parkFactor >= 103 ? 'bg-blue-900 text-blue-200' : team.parkFactor <= 96 ? 'bg-orange-900 text-orange-200' : 'bg-slate-600 text-slate-200'}`}>{team.hitterFriendly}</span>
+                    <div className="mt-2 space-y-1">
+                      {team.playoffs.map((w, i) => <p key={i} className="text-slate-300 text-xs">{w}</p>)}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Scoring */}
+        <div className="bg-slate-800 rounded-xl shadow-xl border border-slate-700 overflow-hidden mb-6">
+          <button onClick={() => setShowScoring(!showScoring)} className="w-full px-6 py-4 flex items-center justify-between hover:bg-slate-750 transition-colors">
+            <h2 className="text-2xl font-bold text-white">The Dinger Scoring System</h2>
+            {showScoring ? <ChevronUp className="w-6 h-6 text-slate-400" /> : <ChevronDown className="w-6 h-6 text-slate-400" />}
+          </button>
+          {showScoring && (
+            <div className="p-6 border-t border-slate-700">
+              <div className="grid md:grid-cols-2 gap-6">
+                <div>
+                  <h3 className="text-lg font-bold text-blue-400 mb-3">Hitters</h3>
+                  <div className="grid grid-cols-3 gap-3">
+                    {[['10','HR','text-green-400'],['8','3B','text-green-400'],['6','2B','text-green-400'],['4','SB','text-blue-400'],['3','1B','text-blue-400'],['3','BB/HBP','text-blue-400'],['2','R','text-purple-400'],['2','RBI','text-purple-400']].map(([pts,stat,cls]) => (
+                      <div key={stat} className="bg-slate-700 p-3 rounded-lg text-center">
+                        <div className={`${cls} font-bold text-xl`}>{pts}</div>
+                        <div className="text-slate-300 text-xs">{stat}</div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+                <div>
+                  <h3 className="text-lg font-bold text-blue-400 mb-3">Pitchers</h3>
+                  <div className="grid grid-cols-2 gap-3">
+                    {[['5','Win','text-green-400'],['5','QS','text-green-400'],['3','K','text-blue-400'],['3','IP','text-blue-400'],['-3','ER','text-red-400']].map(([pts,stat,cls]) => (
+                      <div key={stat} className="bg-slate-700 p-3 rounded-lg text-center">
+                        <div className={`${cls} font-bold text-xl`}>{pts}</div>
+                        <div className="text-slate-300 text-xs">{stat}</div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Top Values */}
+        {topValues.length > 0 && (
+          <div className="bg-gradient-to-br from-green-900 to-green-800 rounded-xl mb-6 shadow-xl overflow-hidden">
+            <button onClick={() => setShowTopValues(!showTopValues)} className="w-full px-6 py-4 flex items-center justify-between hover:bg-green-800 transition-colors">
+              <h2 className="text-2xl font-bold text-white">🔥 Top 10 ADP Value Picks</h2>
+              {showTopValues ? <ChevronUp className="w-6 h-6 text-green-200" /> : <ChevronDown className="w-6 h-6 text-green-200" />}
+            </button>
+            {showTopValues && (
+              <div className="p-6">
+                <div className="grid md:grid-cols-2 gap-3">
+                  {topValues.map((p, i) => (
+                    <div key={i} className="bg-green-950 bg-opacity-50 rounded-lg p-3 flex justify-between items-center">
+                      <div>
+                        <div className="text-white font-bold">{p.name}</div>
+                        <div className="text-green-200 text-sm">{p.team} • {p.position} • Rank {p.rank} • {p.projPoints} pts</div>
+                      </div>
+                      <div className="text-green-300 font-bold text-lg">ADP {p.adp.toFixed(0)}</div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Worst Values */}
+        {worstValues.length > 0 && (
+          <div className="bg-gradient-to-br from-blue-900 to-blue-800 rounded-xl mb-6 shadow-xl border-2 border-blue-400 overflow-hidden">
+            <button onClick={() => setShowWorstValues(!showWorstValues)} className="w-full px-6 py-4 flex items-center justify-between hover:bg-blue-800 transition-colors">
+              <h2 className="text-2xl font-bold text-white flex items-center gap-2">
+                <Snowflake className="w-7 h-7 text-blue-300" />
+                Top 10 ADP Busts (Avoid)
+              </h2>
+              {showWorstValues ? <ChevronUp className="w-6 h-6 text-blue-200" /> : <ChevronDown className="w-6 h-6 text-blue-200" />}
+            </button>
+            {showWorstValues && (
+              <div className="p-6">
+                <div className="grid md:grid-cols-2 gap-3">
+                  {worstValues.map((p, i) => (
+                    <div key={i} className="bg-blue-950 bg-opacity-50 rounded-lg p-3 flex justify-between items-center">
+                      <div>
+                        <div className="text-white font-bold">{p.name}</div>
+                        <div className="text-blue-200 text-sm">{p.team} • {p.position} • Rank {p.rank} • {p.projPoints} pts</div>
+                      </div>
+                      <div className="text-red-400 font-bold text-lg">ADP {p.adp.toFixed(0)}</div>
+                    </div>
+                  ))}
+                </div>
+                <p className="text-blue-200 text-sm mt-3 italic">These players are being drafted much earlier than their projected value suggests</p>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Search & Filter */}
+        <div className="bg-slate-800 rounded-xl p-6 mb-6 shadow-xl border border-slate-700">
+          <div className="flex flex-col md:flex-row gap-4">
+            <div className="flex-1 relative">
+              <Search className="absolute left-3 top-3 text-slate-400 w-5 h-5" />
+              <input type="text" placeholder="Search players or teams..." value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)}
+                className="w-full pl-10 pr-4 py-2 bg-slate-700 text-white rounded-lg border border-slate-600 focus:border-blue-500 focus:outline-none" />
+            </div>
+            <div className="flex gap-2">
+              {['ALL','IF','OF','P'].map(pos => (
+                <button key={pos} onClick={() => setPosFilter(pos)}
+                  className={`px-6 py-2 rounded-lg font-medium transition-colors ${posFilter === pos ? 'bg-blue-600 text-white' : 'bg-slate-700 text-slate-300 hover:bg-slate-600'}`}>
+                  {pos}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        {/* Rankings Table */}
+        <div className="bg-slate-800 rounded-xl shadow-xl border border-slate-700 overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full">
+              <thead className="bg-slate-900">
+                <tr>
+                  {['Rank','Δ ADP','Player','Pos','Pts','HR/W','2B/QS','SB/K','BB/IP','R+RBI/ERA',...(adpLoaded?['ADP']:[])].map(h => (
+                    <th key={h} className={`px-4 py-3 text-xs font-semibold text-slate-300 uppercase ${h === 'Player' ? 'text-left' : h === 'Pos' ? 'text-left' : h === 'Rank' ? 'text-left' : 'text-right'}`}>{h}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-700">
+                {filteredRankings.slice(0, 200).map((p, idx) => (
+                  <tr key={idx} className="hover:bg-slate-750 transition-colors">
+                    <td className="px-4 py-3">
+                      <div className={`inline-flex items-center justify-center w-8 h-8 rounded-full font-bold text-sm ${p.rank <= 12 ? 'bg-yellow-500 text-yellow-900' : p.rank <= 36 ? 'bg-blue-500 text-white' : p.rank <= 60 ? 'bg-purple-500 text-white' : 'bg-slate-600 text-slate-200'}`}>
+                        {p.rank}
+                      </div>
+                    </td>
+                    <td className="px-4 py-3 text-center">
+                      {p.adp === 999 ? <span className="text-slate-500 text-sm">-</span> :
+                       p.adpDiff > 30 ? <div className="flex items-center justify-center"><TrendingUp className="w-4 h-4 text-green-400 mr-1" /><span className="text-green-400 font-bold text-sm">+{Math.round(p.adpDiff)}</span></div> :
+                       p.adpDiff > 10 ? <span className="text-green-400 font-bold text-sm">+{Math.round(p.adpDiff)}</span> :
+                       p.adpDiff < -30 ? <div className="flex items-center justify-center"><TrendingDown className="w-4 h-4 text-red-400 mr-1" /><span className="text-red-400 font-bold text-sm">{Math.round(p.adpDiff)}</span></div> :
+                       p.adpDiff < -10 ? <span className="text-red-400 font-bold text-sm">{Math.round(p.adpDiff)}</span> :
+                       <span className="text-slate-400 text-sm">{Math.round(p.adpDiff)}</span>}
+                    </td>
+                    <td className="px-4 py-3">
+                      <div className="text-white font-medium">{p.name}</div>
+                      <div className="text-slate-400 text-sm">{p.team} • {p.games}G</div>
+                    </td>
+                    <td className="px-4 py-3">
+                      <span className={`px-2 py-1 rounded text-xs font-bold ${p.position === 'OF' ? 'bg-orange-900 text-orange-200' : p.position === 'P' ? 'bg-purple-900 text-purple-200' : 'bg-green-900 text-green-200'}`}>{p.position}</span>
+                    </td>
+                    <td className="px-4 py-3 text-right text-white font-bold">{p.projPoints}</td>
+                    <td className="px-4 py-3 text-right text-white">{p.playerType === 'pitcher' ? Math.round(p.wins) : Math.round(p.hr||0)}</td>
+                    <td className="px-4 py-3 text-right text-white">{p.playerType === 'pitcher' ? Math.round(p.qs||0) : Math.round(p.doubles||0)}</td>
+                    <td className="px-4 py-3 text-right text-white">{p.playerType === 'pitcher' ? Math.round(p.strikeouts||0) : Math.round(p.sb||0)}</td>
+                    <td className="px-4 py-3 text-right text-white">{p.playerType === 'pitcher' ? Math.round(p.ip||0) : Math.round(p.walks||0)}</td>
+                    <td className="px-4 py-3 text-right text-white">{p.playerType === 'pitcher' ? (p.era?.toFixed(2)||'0.00') : Math.round((p.runs||0)+(p.rbi||0))}</td>
+                    {adpLoaded && <td className="px-4 py-3 text-right text-slate-300">{p.adp === 999 ? '-' : p.adp.toFixed(1)}</td>}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          {filteredRankings.length > 200 && (
+            <div className="bg-slate-900 p-4 text-center text-slate-400">Showing top 200 of {filteredRankings.length} players</div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+};
+
+const root = ReactDOM.createRoot(document.getElementById('root'));
+root.render(<DingerRankings />);
+</script>
+</body>
+</html>
